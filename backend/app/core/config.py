@@ -1,5 +1,5 @@
 """Application configuration."""
-from pydantic import AliasChoices, Field
+from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from typing import Literal
 
@@ -9,9 +9,23 @@ class Settings(BaseSettings):
     
     # Database
     database_url: str = Field(default="postgresql+asyncpg://safestay:replace-with-a-local-password@localhost:5432/safestay", validation_alias=AliasChoices("DATABASE_URL", "database_url"))
+
+    @field_validator("database_url")
+    @classmethod
+    def use_asyncpg_driver(cls, value: str) -> str:
+        for prefix in ("postgres://", "postgresql://"):
+            if value.startswith(prefix):
+                return "postgresql+asyncpg://" + value[len(prefix):]
+        return value
     
     # Redis
     redis_url: str = Field(default="redis://localhost:6379/0", validation_alias=AliasChoices("REDIS_URL", "redis_url"))
+
+    # CORS
+    cors_origins: str = Field(
+        default="http://localhost:3000,http://localhost:80",
+        validation_alias=AliasChoices("CORS_ORIGINS", "cors_origins"),
+    )
     
     # JWT
     jwt_secret_key: str = Field(default="safestay-development-secret-change-me", validation_alias=AliasChoices("SECRET_KEY", "JWT_SECRET_KEY", "jwt_secret_key"))

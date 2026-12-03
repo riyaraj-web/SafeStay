@@ -8,6 +8,7 @@ import random
 from faker import Faker
 from sqlalchemy import select
 
+from app.core.config import settings
 from app.core.database import AsyncSessionLocal
 from app.models import Listing, Review, AreaSafety, User, UserRole
 from app.core.security import hash_password
@@ -282,7 +283,10 @@ async def main():
             # For automation, we'll proceed anyway
             print("Proceeding with seed...")
         
-        await create_test_users(db)
+        if settings.environment == "production":
+            print("Skipping seeded demo accounts in production")
+        else:
+            await create_test_users(db)
         await create_area_safety(db)
         listings = await create_listings(db)
         await create_reviews(db, listings)
@@ -290,9 +294,10 @@ async def main():
     print("\\n" + "=" * 50)
     print("✅ DATABASE SEEDING COMPLETE")
     print("=" * 50)
-    print("\\nTest credentials:")
-    print("  Admin: admin@safestay.com / admin123")
-    print("  User:  user1@example.com / password123")
+    if settings.environment != "production":
+        print("\\nTest credentials:")
+        print("  Admin: admin@safestay.com / admin123")
+        print("  User:  user1@example.com / password123")
     print("\\n⚠️  Remember: All data is SYNTHETIC!")
 
 

@@ -1,9 +1,16 @@
 """API endpoint tests"""
 import pytest
 from httpx import AsyncClient
-from app.main import app
+from app.main import app, parse_cors_origins
 from app.models import User
 from app.core.security import hash_password
+
+
+def test_parse_cors_origins():
+    assert parse_cors_origins(" https://safestay.example, ,http://localhost:3000 ") == [
+        "https://safestay.example",
+        "http://localhost:3000",
+    ]
 
 
 @pytest.mark.asyncio

@@ -2,6 +2,74 @@
 
 This guide covers deploying SafeStay to production.
 
+## Deploy the frontend on Vercel and the API on Railway
+
+SafeStay has a Next.js frontend and a FastAPI backend that depends on PostgreSQL with
+pgvector and Redis. Deploying only the frontend to Vercel will not make the API work;
+host the backend and its data services separately.
+
+### 1. Create Railway services
+
+1. In Railway, create a project and add PostgreSQL and Redis services.
+2. Use a PostgreSQL 16 service that supports pgvector. The API creates the `vector`
+   extension on startup; confirm that `CREATE EXTENSION vector` is supported.
+3. Add a service from the `riyaraj-web/SafeStay` GitHub repository for the API.
+   Set its **Root Directory** to `/backend`; Railway will build the included Dockerfile.
+4. Add these variables to the API service. Update `Postgres` and `Redis` in the
+   references if your Railway services have different names:
+
+   ```text
+   DATABASE_URL=${{Postgres.DATABASE_URL}}
+   REDIS_URL=${{Redis.REDIS_URL}}
+   SECRET_KEY=<a unique, randomly generated secret>
+   ENVIRONMENT=production
+   AI_PROVIDER=mock
+   ```
+
+   Railway supplies `PORT` automatically. The Dockerfile uses it. Do not commit
+   production secrets or paste them into GitHub.
+5. Generate a public domain for the API service and check `https://<api-domain>/health`.
+
+### 2. Import the frontend into Vercel
+
+1. From the Vercel dashboard, choose **Add New → Project** and import
+   `riyaraj-web/SafeStay`.
+2. Set **Root Directory** to `frontend` and keep the detected Next.js framework and
+   default build settings.
+3. Add this environment variable for Production:
+
+   ```text
+   NEXT_PUBLIC_API_URL=https://<api-domain>
+   ```
+
+   Use the Railway API domain with no trailing slash. Redeploy after saving
+   environment variables.
+4. Copy the deployed Vercel site's exact origin (scheme and hostname, no path).
+   Set the Railway API variable `CORS_ORIGINS` to that origin, then redeploy the API:
+
+   ```text
+   CORS_ORIGINS=https://<your-vercel-domain>
+   ```
+
+   For multiple allowed sites, separate origins with commas. Only add origins you
+   control.
+
+### 3. Optional demo listings
+
+All built-in listings and safety information are synthetic and for demonstration
+only. If you want sample listings in the deployed app, run this once from the Railway
+API service shell:
+
+```text
+python -m app.scripts.seed_data
+```
+
+In production the seed command skips the built-in demo accounts, but still adds
+synthetic listings and area data. Do not use them to make real rental decisions.
+
+If agent answers should use a live LLM instead of the default mock provider, set
+`AI_PROVIDER` and the corresponding provider API key as Railway service variables.
+
 ## Production Checklist
 
 ### 1. Environment Variables
@@ -36,8 +104,8 @@ NEXT_PUBLIC_API_URL=https://api.yourdomain.com
 # Run migrations
 alembic upgrade head
 
-# DO NOT seed with synthetic data in production
-# Instead, integrate with real data sources
+# For a real production service, use verified data sources.
+# Synthetic data is for demo deployments only; see "Optional demo listings" above.
 ```
 
 ### 3. Security Hardening
