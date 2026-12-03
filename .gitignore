@@ -1,0 +1,38 @@
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# dependencies
+/.venv/
+**/.venv*/
+/node_modules
+/frontend/node_modules
+/frontend/.next
+/backend/.venv
+**/__pycache__/
+**/*.pyc
+
+# builds and local artifacts
+/dist
+/build
+/coverage
+/.next
+/out
+.bolt/
+
+# local secrets
+.env*
+!.env.example
+*.pem
+
+# tooling
+.vscode/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# logs
+*.log
+backend/logs/
+
+# OS
+.DS_Store
+Thumbs.db
