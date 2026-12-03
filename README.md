@@ -2,9 +2,7 @@
 
 SafeStay is an agentic AI platform that helps people find safe PG/rental accommodation in Noida/NCR, India. Users describe their requirements in natural language, and an AI agent plans, executes tools, verifies claims, and returns ranked, explainable recommendations.
 
-**🚨 IMPORTANT: All listing, review, and safety data in this system is SYNTHETIC and generated for demonstration purposes only. Do not use this data for actual rental decisions.**
-
-The interface uses a local room-interior photo from Unsplash (`photo-1611892440504-42a792e24d32`) as a decorative background; it does not represent a real SafeStay listing.
+**🚨 IMPORTANT: All listing, review, and safety data in this system is SYNTHETIC and generated for demonstration purposes only. Do not use it for actual rental decisions.**
 
 ## 🏗️ Architecture
 
@@ -68,307 +66,128 @@ graph LR
     style Critic fill:#fff3cd
 ```
 
-### Agent Behavior
-
 1. **Intent Parser** - Extracts structured constraints (sector, budget, gender, shift, amenities) from natural language
-2. **Planner** - Decides which tools to call and in what order; can re-plan if critic fails
-3. **Tool Executor** - Runs tools with typed inputs/outputs, timeouts, retries (max 8 tools per run)
-4. **Critic/Verifier** - Ensures every safety claim is backed by tool output; loops back to planner if unsupported (max 3 loops)
+2. **Planner** - Decides which tools to call and in what order; re-plans if the critic fails
+3. **Tool Executor** - Runs tools with typed inputs/outputs, timeouts, and retries
+4. **Critic/Verifier** - Ensures every safety claim is backed by tool output; loops back to the planner if not
 5. **Responder** - Generates ranked listings with explanations based on verified tool outputs
 
-**Guardrails:**
-- Max 8 tool calls per run
-- Max 3 critic loops
-- Global timeout (120s default)
-- Per-run token budget
-- All tool outputs validated against Pydantic schemas
-- Human approval required for outbound actions
+**Guardrails:** max 8 tool calls per run, max 3 critic loops, 120s global timeout, per-run token budget, Pydantic validation of all tool outputs, and human approval for outbound actions.
 
 ## 🔧 Available Tools
 
 1. **search_listings** - Hybrid SQL + pgvector semantic search with filters
-2. **get_safety_score** - Composite safety scoring (police/hospital proximity, lighting, transport, reviews)
+2. **get_safety_score** - Composite score (police/hospital proximity, lighting, transport, reviews) with confidence levels
 3. **calc_commute** - Commute time calculation (mock implementation, pluggable provider interface)
-4. **detect_scam** - Heuristic + LLM-based scam detection (price anomalies, advance payment keywords, duplicate text)
-5. **check_rent_fairness** - Compare against area median rent
-6. **draft_landlord_message** - Generate landlord enquiries (requires human approval)
-7. **save_user_preference** - Store user preferences for long-term memory
-8. **recall_user_preferences** - Retrieve stored preferences
+4. **detect_scam** - Heuristic + LLM-based detection (price anomalies, advance-payment keywords, duplicate text, missing contact info)
+5. **check_rent_fairness** - Compares rent against area median; verdict is below_market, fair, above_market, or premium
+6. **draft_landlord_message** - Generates landlord enquiries (requires human approval)
+7. **save_user_preference** - Stores user preferences for long-term memory
+8. **recall_user_preferences** - Retrieves stored preferences
 
 ## 🚀 Quick Start
 
 ### Prerequisites
 
 - Docker & Docker Compose
-- (Optional) Node.js 18+, Python 3.11+ for local development
-- (Optional) Groq/Gemini API keys (works with mock LLM if not provided)
+- (Optional) Groq/Gemini API keys. The app works with the mock LLM if none are provided.
 
 ### Setup
 
-1. **Clone and configure:**
-
 ```bash
 cd SafeStay
-cp .env.example .env
-# Edit .env with your API keys (optional - works without them)
-```
-
-2. **Start all services:**
-
-```bash
+cp .env.example .env            # optionally add API keys
 docker-compose up --build
 ```
 
-3. **Seed database with synthetic data:**
-
-```bash
-# Wait for services to be healthy, then:
-docker-compose exec api python -m app.scripts.seed_data
-```
-
-4. **Run database migrations (if needed):**
+Once services are healthy:
 
 ```bash
 docker-compose exec api alembic upgrade head
+docker-compose exec api python -m app.scripts.seed_data
 ```
 
-5. **Access the application:**
+Then open:
 
 - Frontend: http://localhost:3000
 - API: http://localhost:8000
 - API Docs: http://localhost:8000/docs
 
+Demo accounts are created by the seed script (see `backend/app/scripts/seed_data.py`).
+
 ### Development Commands
 
 ```bash
-make run          # Start all services
-make stop         # Stop all services
-make clean        # Remove containers and volumes
-make test         # Run backend tests
-make seed         # Seed database
-make eval         # Run evaluation harness
-make migrate      # Run migrations
+make run        # Start all services
+make stop       # Stop all services
+make clean      # Remove containers and volumes
+make test       # Run backend tests
+make seed       # Seed database
+make eval       # Run evaluation harness
+make migrate    # Run migrations
 ```
 
-## 🧪 Running Tests
+## 🧪 Tests and Evaluation
 
 ```bash
-# All tests with coverage
+make test
+# or, with coverage:
 docker-compose exec api pytest --cov=app --cov-report=html
-
-# Specific test file
-docker-compose exec api pytest tests/test_tools.py -v
-
-# Unit tests for tools
-docker-compose exec api pytest tests/test_tools.py
-
-# Integration tests (coming soon)
-docker-compose exec api pytest tests/test_agent.py
 ```
 
-## 📊 Evaluation Harness
-
-Run 40 test scenarios and generate a report:
+The evaluation harness runs 40 scenarios and writes a report to `evals/eval_report.md`:
 
 ```bash
 make eval
-# OR
-docker-compose exec api python evals/run_evals.py
 ```
-
-Report saved to `evals/eval_report.md` with:
-- Tool selection accuracy
-- Constraint satisfaction rate
-- Unsupported claim rate
-- Average latency
-- Average cost per run
 
 | Metric | Target |
 |---|---:|
-| Evaluation scenarios | 40 |
 | Tool selection accuracy | >= 90% |
 | Constraint satisfaction | >= 90% |
 | Unsupported-claim rate | 0% |
-| Scam exclusions | Required when a case enables the scam check |
-
-### Latest Local Evaluation
-
-| Metric | Result |
-|---|---:|
-| Total scenarios | 40 |
-| Pass rate | 65.0% |
-| Tool selection accuracy | 65.0% |
-| Constraint satisfaction | 100.0% |
-| Unsupported-claim rate | 0.0% |
-| Average latency | 662ms |
 
 ## 🛠️ Technology Stack
 
-**Backend:**
-- Python 3.11, FastAPI, Pydantic v2
-- SQLAlchemy 2 (async), Alembic
-- LangGraph for agent orchestration
-- PostgreSQL + pgvector for semantic search
-- Redis for caching, sessions, rate limiting
-- SSE (Server-Sent Events) for streaming
+- **Backend:** Python 3.11, FastAPI, Pydantic v2, SQLAlchemy 2 (async), Alembic, LangGraph
+- **Data:** PostgreSQL + pgvector, Redis (cache, sessions, rate limiting)
+- **AI/LLM:** Groq (Llama 3) primary, Gemini fallback, mock LLM for development; Sentence Transformers for embeddings
+- **Frontend:** Next.js 14 (App Router), TypeScript, Tailwind CSS, SSE streaming
+- **Infrastructure:** Docker Compose, Nginx
 
-**AI/LLM:**
-- Primary: Groq (Llama 3)
-- Fallback: Google Gemini
-- Mock LLM for testing and development
-
-**Frontend:**
-- Next.js 14 (App Router)
-- TypeScript, Tailwind CSS
-- Real-time SSE streaming
-
-**Infrastructure:**
-- Docker & Docker Compose
-- Nginx reverse proxy
-- pgvector for embeddings
-- Sentence Transformers for semantic search
-
-## 🔐 Security Features
+## 🔐 Security
 
 - JWT authentication with refresh token rotation
 - Role-based access control (user/admin)
-- Rate limiting via Redis
+- Redis-backed rate limiting
 - Prompt injection defense for untrusted listing text
 - PII redaction in logs
-- All tool outputs validated against schemas
-- Human approval required for outbound actions
 
 ## 📁 Project Structure
 
 ```
 SafeStay/
-├── backend/
-│   ├── app/
-│   │   ├── agent/              # LangGraph agent (graph, nodes, state, LLM)
-│   │   ├── api/                # FastAPI routes (auth, agent, listings, runs, preferences)
-│   │   ├── core/               # Config, database, security, redis
-│   │   ├── models/             # SQLAlchemy models
-│   │   ├── schemas/            # Pydantic schemas
-│   │   ├── services/           # Business logic (embeddings, etc.)
-│   │   ├── tools/              # Agent tools (search, safety, scam, commute, etc.)
-│   │   ├── scripts/            # Seed data script
-│   │   └── main.py             # FastAPI app entry
-│   ├── tests/                  # Unit & integration tests
-│   ├── alembic/                # Database migrations
-│   ├── requirements.txt
-│   └── Dockerfile
-├── frontend/
-│   ├── src/
-│   │   ├── app/                # Next.js pages
-│   │   ├── components/         # React components
-│   │   ├── lib/                # API client, utilities
-│   │   └── types/              # TypeScript types
-│   ├── package.json
-│   └── Dockerfile
-├── evals/                      # Evaluation harness
+├── backend/    # FastAPI app, LangGraph agent, tools, tests, migrations
+├── frontend/   # Next.js UI
+├── evals/      # Evaluation harness
 ├── docker-compose.yml
 ├── Makefile
-├── .env.example
-└── README.md
+└── .env.example
 ```
-
-## 🎯 Key Features
-
-### 1. Real Agent, Not Chatbot
-
-- **Planning**: Decides which tools to call before executing
-- **Tool Use**: Typed inputs/outputs, retries, caching
-- **Verification**: Critic loop ensures claims are backed by data
-- **Human-in-the-Loop**: Approval required for outbound actions
-
-### 2. Comprehensive Safety Scoring
-
-- Area safety data (crime, lighting, transport)
-- Listing features (CCTV, security, location)
-- Review sentiment analysis
-- Confidence levels based on data availability
-
-### 3. Scam Detection
-
-- Price anomaly detection
-- Advance payment keyword scanning
-- Generic/duplicate text patterns
-- Missing contact information flags
-- Review pattern analysis
-
-### 4. Rent Fairness
-
-- Compare to area median
-- Room type normalization
-- Percentile ranking
-- Clear verdict (below_market, fair, above_market, premium)
-
-### 5. Streaming Agent Execution
-
-- Real-time SSE streaming of agent steps
-- Live tool execution visibility
-- Reasoning trace display
-- Transparent decision-making
 
 ## 🚨 Limitations
 
-1. **Synthetic Data Only** - All data is generated; not suitable for real decisions
-2. **Mock Services** - Commute calculation uses mock implementation
-3. **Limited Coverage** - Focused on Noida/NCR area only
-4. **No Real Landlord Integration** - Message drafting is simulated
-5. **Basic Scam Detection** - Uses heuristics; not ML-based
-6. **API Keys Optional** - Mock LLM has limited capabilities
+1. **Synthetic data only** - not suitable for real decisions
+2. **Mock commute service** - no real routing provider
+3. **Limited coverage** - Noida/NCR only
+4. **No real landlord integration** - message drafting is simulated
+5. **Basic scam detection** - heuristics, not ML-based
+6. **Mock LLM** - limited capabilities when no API keys are provided
 
-## 📚 Test Credentials
+## 🗺️ Roadmap
 
-After seeding:
-
-```
-Admin: admin@safestay.com / admin123
-User:  user1@example.com / password123
-```
-
-## 🤝 Contributing
-
-This is a demonstration project. For production use, consider:
-
-- Real mapping/commute API integration (Google Maps, MapQuest)
-- Actual listing data sources
-- Advanced ML-based scam detection
+- Real commute/mapping API (Google Maps, MapQuest)
+- Real listing and crime data sources
+- ML-based scam detection
 - Multi-city support
-- Mobile app development
-- Enhanced safety scoring with real crime data
 
-## 📝 Environment Variables
-
-See `.env.example` for all configuration options. Key variables:
-
-```bash
-# Database
-DATABASE_URL=postgresql+asyncpg://...
-
-# Redis
-REDIS_URL=redis://...
-
-# JWT
-JWT_SECRET_KEY=your-secret-key
-
-# LLM (optional)
-GROQ_API_KEY=
-GEMINI_API_KEY=
-
-# Agent Configuration
-MAX_TOOL_CALLS_PER_RUN=8
-MAX_CRITIC_LOOPS=3
-RUN_TIMEOUT_SECONDS=120
-```
-
-## 📄 License
-
-MIT License
-
----
-
-**Built with ❤️ using LangGraph, FastAPI, and Next.js**
-
-*Remember: All data is synthetic. Always verify accommodation details in person before making decisions.*
